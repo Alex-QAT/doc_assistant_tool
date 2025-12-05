@@ -1,0 +1,88 @@
+# Специфичная конфигурация для KDH проекта
+# c:\Gitlocal\doc_assist_tool\config\kdh_project.yaml
+name: "KDH Autotest UI"
+root_path: "c:/Gitlocal/kdh_autotest_ui"
+description: "Проект автоматизации тестирования UI для KDH на Python + Playwright + Pytest"
+
+source_dirs:
+  - "tests"
+  - "pages"
+  - "utils"
+  - "config"
+
+exclude_patterns:
+  - "__pycache__"
+  - ".git"
+  - ".venv"
+  - "venv"
+  - "env"
+  - ".env"
+  - "*.pyc"
+  - "*.log"
+  - "*.tmp"
+  - "allure-results"
+  - "allure-report"
+
+key_files:
+  - "README.md"
+  - "PROJECT_MAP.md"
+  - "requirements.txt"
+  - "pytest.ini"
+  - "conftest.py"
+  - "config/settings.py"
+  - "config/hsm_config.py"
+
+task_patterns:
+  sn:
+    - "pages/sn_upload_page.py"
+    - "utils/file_generators.py"
+    - "utils/file_helpers.py"
+    - "tests/test_upload_sn.py"
+    - "utils/file_types.py"
+
+  tmk:
+    - "pages/tmk_upload_page.py"
+    - "utils/file_helpers.py"
+    - "tests/test_upload_tmk.py"
+    - "config/settings.py"
+
+  hsm:
+    - "pages/hsm_settings_page.py"
+    - "config/hsm_config.py"
+    - "utils/service_manager.py"
+    - "tests/test_hsm_settings.py"
+
+  ksr:
+    - "pages/ksr_upload_page.py"
+    - "utils/file_generators.py"
+    - "tests/test_upload_ksr.py"
+    - "utils/database.py"
+
+  zmk:
+    - "pages/zmk_page.py"
+    - "utils/file_helpers.py"
+    - "tests/test_zmk_operations.py"
+
+  auth:
+    - "pages/login_page.py"
+    - "tests/test_auth_kdh.py"
+
+  db:
+    - "utils/database.py"
+    - "tests/conftest.py"
+
+  config:
+    - "config/settings.py"
+    - "config/hsm_config.py"
+    - "utils/license_config.py"
+
+  test:
+    - "tests/conftest.py"
+    - "pytest.ini"
+    - "conftest.py"
+
+  architecture:
+    - "PROJECT_MAP.md"
+    - "README.md"
+    - "config/settings.py"
+    - "utils/database.py"
