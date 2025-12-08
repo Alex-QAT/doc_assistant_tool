@@ -11,6 +11,7 @@ source_dirs:
   - "config"
 
 exclude_patterns:
+  - ".pytest_cache"
   - "__pycache__"
   - ".git"
   - ".venv"
@@ -32,57 +33,90 @@ key_files:
   - "config/settings.py"
   - "config/hsm_config.py"
 
+# Маппинг слов из формулировки задачи с файлами
 task_patterns:
+  hsm:
+    keywords: ['hsm', 'cryptopro', 'hsm100', 'hsmcryptopro2', 'рестарт', 'restart', 'service_manager', 'криптопро']
+    files:
+      - "pages/hsm_settings_page.py"
+      - "config/hsm_config.py"
+      - "utils/service_manager.py"
+      - "tests/test_hsm_settings.py"
+      - "tests/conftest.py"
+      - "config/settings.py"
+
   sn:
-    - "pages/sn_upload_page.py"
-    - "utils/file_generators.py"
-    - "utils/file_helpers.py"
-    - "tests/test_upload_sn.py"
-    - "utils/file_types.py"
+    keywords: ['sn', 'серийн', 'serial', 'file_helpers', 'file_generators', 'серийный номер', 'serial number']
+    files:
+      - "pages/sn_upload_page.py"
+      - "utils/file_generators.py"
+      - "utils/file_helpers.py"
+      - "tests/test_upload_sn.py"
+      - "utils/file_types.py"
+      - "config/settings.py"
 
   tmk:
-    - "pages/tmk_upload_page.py"
-    - "utils/file_helpers.py"
-    - "tests/test_upload_tmk.py"
-    - "config/settings.py"
-
-  hsm:
-    - "pages/hsm_settings_page.py"
-    - "config/hsm_config.py"
-    - "utils/service_manager.py"
-    - "tests/test_hsm_settings.py"
+    keywords: ['tmk', 'terminal', 'keyblock', 'variant', '3des', 'aes', 'terminal key', 'терминальный ключ']
+    files:
+      - "pages/tmk_upload_page.py"
+      - "utils/file_helpers.py"
+      - "tests/test_upload_tmk.py"
+      - "config/settings.py"
+      - "config/hsm_config.py"
 
   ksr:
-    - "pages/ksr_upload_page.py"
-    - "utils/file_generators.py"
-    - "tests/test_upload_ksr.py"
-    - "utils/database.py"
+    keywords: ['ksr', 'key status', 'status report', 'отчёт', 'key status report']
+    files:
+      - "pages/ksr_upload_page.py"
+      - "utils/file_generators.py"
+      - "tests/test_upload_ksr.py"
+      - "utils/database.py"
+      - "utils/file_types.py"
 
   zmk:
-    - "pages/zmk_page.py"
-    - "utils/file_helpers.py"
-    - "tests/test_zmk_operations.py"
-
-  auth:
-    - "pages/login_page.py"
-    - "tests/test_auth_kdh.py"
-
-  db:
-    - "utils/database.py"
-    - "tests/conftest.py"
+    keywords: ['zmk', 'zone master', 'master key', 'key_var', 'key_kb', 'зональный мастер ключ']
+    files:
+      - "pages/zmk_page.py"
+      - "utils/file_helpers.py"
+      - "tests/test_zmk_operations.py"
+      - "config/hsm_config.py"
 
   config:
-    - "config/settings.py"
-    - "config/hsm_config.py"
-    - "utils/license_config.py"
+    keywords: ['config', 'конфиг', 'settings', 'настройк', 'лиценз', 'license', 'путь', 'path']
+    files:
+      - "config/settings.py"
+      - "config/hsm_config.py"
+      - "utils/license_config.py"
+      - "tests/conftest.py"
+
+  auth:
+    keywords: ['auth', 'авториз', 'login', 'логин', 'password', 'пароль']
+    files:
+      - "pages/login_page.py"
+      - "tests/test_auth_kdh.py"
+      - "tests/conftest.py"
 
   test:
-    - "tests/conftest.py"
-    - "pytest.ini"
-    - "conftest.py"
+    keywords: ['test', 'тест', 'pytest', 'фикстур', 'fixture', 'маркер']
+    files:
+      - "tests/conftest.py"
+      - "pytest.ini"
+      - "conftest.py"
 
-  architecture:
-    - "PROJECT_MAP.md"
-    - "README.md"
-    - "config/settings.py"
-    - "utils/database.py"
+  db:
+    keywords: ['db', 'баз', 'database', 'sql', 'запрос', 'таблиц', 'очистк']
+    files:
+      - "utils/database.py"
+      - "tests/conftest.py"
+
+  ui:
+    keywords: ['ui', 'страниц', 'page', 'playwright', 'локатор', 'элемент']
+    files:
+      - "pages/login_page.py"
+      - "pages/sn_upload_page.py"
+      - "pages/tmk_upload_page.py"
+      - "pages/zmk_page.py"
+      - "pages/ksr_upload_page.py"
+      - "pages/hsm_settings_page.py"
+      - "pages/config_upload_page.py"
+      - "pages/devices_page.py"

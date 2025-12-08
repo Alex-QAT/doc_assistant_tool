@@ -79,8 +79,18 @@ class ContextBuilder:
         relevant_files = set()
 
         # 1. Добавляем файлы по ключевым словам из task_patterns
-        for pattern_key, files in self.config.task_patterns.items():
-            if pattern_key in task_lower or any(word in task_lower for word in pattern_key.split('_')):
+        for pattern_key, pattern_info in self.config.task_patterns.items():
+            # Получаем ключевые слова (поддержка старого формата)
+            if isinstance(pattern_info, dict):
+                keywords = pattern_info.get('keywords', [pattern_key])
+                files = pattern_info.get('files', [])
+            else:
+                # Старый формат (уже обработан в ProjectConfig, но для надёжности)
+                keywords = [pattern_key]
+                files = pattern_info if isinstance(pattern_info, list) else []
+
+            # Проверяем все ключевые слова
+            if any(keyword.lower() in task_lower for keyword in keywords):
                 for file_pattern in files:
                     matched_files = self._find_files_by_pattern(file_pattern)
                     relevant_files.update(matched_files)
@@ -272,6 +282,151 @@ class ContextBuilder:
 
         return '\n'.join(result_parts)
 
+    def _extract_relevant_sections_from_map(self, task_description: str) -> str:
+        """Извлекает РЕЛЕВАНТНЫЕ разделы из PROJECT_MAP.md на основе задачи"""
+        project_map_path = self.config.root_path / "PROJECT_MAP.md"
+
+        if not project_map_path.exists():
+            return ""
+
+        task_lower = task_description.lower()
+
+        # Интеллектуальный мэппинг на основе зависимостей проекта
+        intelligent_mapping = {
+            # HSM: зависит от настроек, конфигов, service_manager
+            ('hsm', 'cryptopro', 'hsm100', 'service_manager', 'рестарт', 'restart'):
+                ["КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+
+            # SN файлы: зависит от file_helpers, file_types, license_config
+            ('sn', 'серийн', 'serial', 'file_helpers', 'file_generators'):
+                ["ПОТОК ДАННЫХ", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+
+            # TMK файлы: зависит от file_helpers, file_types, hsm_config
+            ('tmk', 'terminal', 'keyblock', 'variant', '3des', 'aes'):
+                ["ПОТОК ДАННЫХ", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+
+            # KSR файлы: зависит от file_types, ksr_upload_page
+            ('ksr', 'key status', 'status report', 'отчёт'):
+                ["ПОТОК ДАННЫХ", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+
+            # ZMK: зависит от hsm_config, zmk_page
+            ('zmk', 'zone master', 'master key', 'key_var', 'key_kb'):
+                ["ПОТОК ДАННЫХ", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+
+            # Конфигурация: зависит от settings, hsm_config, license_config
+            ('конфиг', 'config', 'settings', 'настройк', 'лиценз', 'license_config'):
+                ["КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ", "СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА"],
+
+            # Файловые операции: зависит от file_helpers, file_types, file_generators
+            ('файл', 'file', 'upload', 'загрузк', 'генерац', 'generate'):
+                ["ПОТОК ДАННЫХ", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+
+            # База данных: зависит от database, conftest
+            ('баз', 'database', 'db', 'sql', 'запрос', 'таблиц', 'очистк', 'clean'):
+                ["СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+
+            # Аутентификация: зависит от login_page
+            ('авториз', 'auth', 'login', 'логин', 'password', 'пароль'):
+                ["СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+
+            # Тестирование: зависит от conftest, всех тестовых модулей
+            ('тест', 'test', 'pytest', 'фикстур', 'fixture', 'маркер', 'parametrize'):
+                ["ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ", "ПОТОК ДАННЫХ"],
+
+            # UI/Страницы: зависит от всех page объектов
+            ('ui', 'страниц', 'page', 'playwright', 'локатор', 'элемент', 'кнопк', 'button'):
+                ["СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА"],
+
+            # Архитектура: всё
+            ('архитектур', 'architecture', 'структур', 'design', 'рефакторинг',
+             'оптимиз', 'optimize', 'паттерн', 'pattern'):
+                ["СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ",
+                 "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ", "ПОТОК ДАННЫХ"],
+        }
+
+        # Также добавляем мэппинг по конкретным файлам из зависимостей
+        file_based_mapping = {
+            'utils/file_helpers.py': ["ПОТОК ДАННЫХ", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+            'utils/file_types.py': ["ПОТОК ДАННЫХ", "КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+            'utils/database.py': ["СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА", "ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+            'config/settings.py': ["КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+            'config/hsm_config.py': ["КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+            'tests/conftest.py': ["ЗАВИСИМОСТИ МЕЖДУ ФИКСТУРАМИ"],
+            'utils/license_config.py': ["КОНФИГУРАЦИОННАЯ ИЕРАРХИЯ"],
+        }
+
+        # Собираем релевантные разделы
+        relevant_sections = []
+
+        # 1. Проверяем по ключевым словам
+        for word_list, sections in intelligent_mapping.items():
+            if any(word in task_lower for word in word_list):
+                relevant_sections.extend(sections)
+
+        # 2. Проверяем по упоминаниям файлов
+        for file_pattern, sections in file_based_mapping.items():
+            if file_pattern in task_lower:
+                relevant_sections.extend(sections)
+
+        # 3. Убираем дубликаты, сохраняя порядок (первые добавленные - важнее)
+        seen = set()
+        unique_sections = []
+        for section in relevant_sections:
+            if section not in seen:
+                seen.add(section)
+                unique_sections.append(section)
+
+        relevant_sections = unique_sections
+
+        # 4. Если ничего не найдено - архитектурный контекст
+        if not relevant_sections:
+            relevant_sections = ["СВЯЗИ СУЩНОСТЕЙ ВНУТРИ ПРОЕКТА"]
+
+        try:
+            with open(project_map_path, 'r', encoding='utf-8') as f:
+                content = f.read()
+
+            extracted_sections = []
+            lines = content.split('\n')
+
+            for section_title in relevant_sections:
+                in_section = False
+                section_lines = []
+
+                for i, line in enumerate(lines):
+                    # ИЩЕМ начало раздела - убираем эмодзи и символы
+                    cleaned_line = line.strip().replace('🔗', '').replace('🔄', '').replace('📊', '').strip()
+
+                    # Проверяем содержит ли очищенная строка наш заголовок
+                    if section_title in cleaned_line:
+                        in_section = True
+                        section_lines.append(line)  # Добавляем оригинальную строку
+                        continue
+
+                    if in_section:
+                        # Заканчиваем при новом основном заголовке
+                        if line.startswith('# ') and section_title not in cleaned_line:
+                            break
+
+                        section_lines.append(line)
+
+                        # Ограничиваем длину
+                        if len(section_lines) > 114:
+                            section_lines.append("...")
+                            break
+
+                if section_lines:
+                    extracted_sections.append('\n'.join(section_lines))
+
+            if extracted_sections:
+                return "\n\n".join(extracted_sections)
+
+            return ""
+
+        except Exception as e:
+            print(f"⚠️ Ошибка извлечения разделов: {e}")
+            return ""
+
     def _construct_prompt(self, task_description: str, files_content: Dict[str, str],
                           strategy: str) -> str:
         """Строит финальный промпт"""
@@ -294,8 +449,14 @@ class ContextBuilder:
         if self.analysis.readme_summary:
             prompt_parts.append(f"\n**README Summary:**\n{self.analysis.readme_summary}")
 
-        if self.analysis.project_map_summary:
-            prompt_parts.append(f"\n**Architecture Summary:**\n{self.analysis.project_map_summary}")
+        # if self.analysis.project_map_summary:
+        #     prompt_parts.append(f"\n**Architecture Summary:**\n{self.analysis.project_map_summary}")
+
+        key_sections = self._extract_relevant_sections_from_map(task_description)
+        if key_sections:
+            prompt_parts.append("\n## 📋 КЛЮЧЕВЫЕ РАЗДЕЛЫ ИЗ PROJECT_MAP.md")
+            prompt_parts.append(key_sections)
+            prompt_parts.append("")
 
         prompt_parts.append("\n" + "=" * 60)
 
@@ -385,6 +546,7 @@ class ContextBuilder:
         3. Specific code changes (if applicable)
         4. Any additional recommendations
         5. Questions if something is unclear
+        6. Please answer in Russian. (The comments in the program code are also in Russian)
         """)
 
         return '\n'.join(prompt_parts)

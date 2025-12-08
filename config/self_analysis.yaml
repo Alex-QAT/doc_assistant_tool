@@ -1,0 +1,71 @@
+# Конфиг Док-Ассиста (для рекурсивного самоанализа)
+# c:\Gitlocal\doc_assist_tool\config\self_analysis.yaml
+name: "DocAssist Tool - Анализатор документации"
+root_path: "c:/Gitlocal/doc_assist_tool"
+description: "Интеллектуальный инструмент для анализа проектов и генерации документации"
+
+source_dirs:
+  - "src/doc_assist"
+  - "config"
+  - "."
+
+exclude_patterns:
+  - "__pycache__"
+  - ".git"
+  - ".venv"
+  - "venv"
+  - ".env"
+  - "env"
+  - "*.pyc"
+  - "*.log"
+  - "*.tmp"
+  - "build"
+  - "dist"
+  - "*.egg-info"
+
+key_files:
+  - "README.md"
+  - "pyproject.toml"
+  - "requirements.txt"
+  - "setup.py"
+  - "config/kdh_project.yaml"
+  - "config/self_analysis.yaml"
+
+task_patterns:
+  analyzer:
+    - "src/doc_assist/core/analyzer.py"
+    - "src/doc_assist/models/project.py"
+
+  context_builder:
+    - "src/doc_assist/core/context_builder.py"
+    - "src/doc_assist/utils/report_generator.py"
+
+  cli:
+    - "src/doc_assist/cli/interface.py"
+    - "src/doc_assist/cli/commands.py"
+
+  models:
+    - "src/doc_assist/models/project.py"
+    - "src/doc_assist/models/file_info.py"
+
+  utils:
+    - "src/doc_assist/utils/report_generator.py"
+    - "src/doc_assist/utils/file_utils.py"
+
+  config:
+    - "config/kdh_project.yaml"
+    - "config/self_analysis.yaml"
+
+  tests:
+    - "tests/"
+
+  docs:
+    - "README.md"
+    - "templates/"
+
+# Дополнительные настройки для самоанализа
+self_analysis:
+  enabled: true
+  generate_self_report: true
+  track_self_changes: true
+  version: "0.1.0"

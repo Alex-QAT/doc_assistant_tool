@@ -5,6 +5,8 @@ import hashlib
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
 import os
+import fnmatch
+from typing import Optional
 
 from ..models.project import ProjectConfig, ProjectAnalysis, FileInfo
 
@@ -145,49 +147,92 @@ class ProjectAnalyzer:
         except Exception as e:
             print(f"⚠️ Ошибка при анализе Python файла {file_info.path}: {e}")
 
+    # В методе _extract_imports заменяем на:
     def _extract_imports(self, tree: ast.AST, file_path: Path) -> List[str]:
-        """Извлекает импорты из Python файла"""
+        """Извлекает импорты из Python файла и преобразует в пути проекта"""
         imports = []
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
-                    imports.append(alias.name)
+                    module_name = alias.name
+                    # Пытаемся найти файл в проекте
+                    project_file = self._resolve_import_to_project_file(module_name, file_path)
+                    if project_file:
+                        imports.append(project_file)
+
             elif isinstance(node, ast.ImportFrom):
-                module = node.module
-                if module:
-                    # Пытаемся преобразовать в относительный путь
-                    if module.startswith('.'):
-                        # Относительный импорт
-                        current_dir = file_path.parent
-                        level = len(module) - len(module.lstrip('.'))
-                        base_module = module[level:]
-
-                        # Строим путь
-                        if base_module:
-                            target = current_dir
-                            for _ in range(level - 1):
-                                target = target.parent
-
-                            potential_paths = [
-                                target / f"{base_module.replace('.', '/')}.py",
-                                target / base_module.replace('.', '/') / "__init__.py"
-                            ]
-
-                            for potential in potential_paths:
-                                try:
-                                    rel_path = potential.relative_to(self.config.root_path)
-                                    imports.append(str(rel_path).replace('\\', '/'))
-                                    break
-                                except ValueError:
-                                    continue
-                        else:
-                            imports.append(f"relative_level_{level}")
+                module_name = node.module
+                if module_name:
+                    # Для относительных импортов
+                    if node.level > 0:
+                        project_file = self._resolve_relative_import(module_name, node.level, file_path)
                     else:
-                        # Абсолютный импорт
-                        imports.append(module)
+                        project_file = self._resolve_import_to_project_file(module_name, file_path)
 
-        return imports
+                    if project_file:
+                        imports.append(project_file)
+
+        return list(set(imports))  # Убираем дубликаты
+
+    def _resolve_import_to_project_file(self, module_name: str, current_file: Path) -> Optional[str]:
+        """Преобразует имя модуля в путь к файлу в проекте"""
+        # Пытаемся найти файл в проекте
+        possible_paths = [
+            # Прямой путь к файлу .py
+            f"{module_name.replace('.', '/')}.py",
+            # Пакет с __init__.py
+            f"{module_name.replace('.', '/')}/__init__.py",
+            # Частичные совпадения
+            f"*/{module_name.split('.')[-1]}.py" if '.' in module_name else None,
+        ]
+
+        for pattern in possible_paths:
+            if not pattern:
+                continue
+
+            # Ищем файлы в проекте
+            for file_path_str in self.analysis.files.keys():
+                if fnmatch.fnmatch(file_path_str, pattern):
+                    return file_path_str
+
+        return None
+
+    def _resolve_relative_import(self, module_name: str, level: int, current_file: Path) -> Optional[str]:
+        """Преобразует относительный импорт в путь к файлу"""
+        # Получаем текущую директорию
+        current_dir = current_file.parent
+
+        # Поднимаемся на уровень вверх
+        for _ in range(level - 1):
+            current_dir = current_dir.parent
+
+        # Строим путь к модулю
+        if module_name:
+            target_path = current_dir / module_name.replace('.', '/')
+        else:
+            target_path = current_dir
+
+        # Пробуем разные расширения
+        possible_files = [
+            target_path.with_suffix('.py'),
+            target_path / '__init__.py',
+        ]
+
+        # Проверяем каждый возможный файл
+        for possible_file in possible_files:
+            try:
+                # Получаем относительный путь от корня проекта
+                rel_path = possible_file.relative_to(self.config.root_path)
+                rel_path_str = str(rel_path).replace('\\', '/')
+
+                # Проверяем существует ли такой файл в анализе
+                if rel_path_str in self.analysis.files:
+                    return rel_path_str
+            except (ValueError, AttributeError):
+                continue
+
+        return None
 
     def _build_dependency_graph(self):
         """Строит граф зависимостей между файлами"""

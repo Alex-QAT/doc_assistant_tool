@@ -45,15 +45,37 @@ class ProjectConfig:
     ])
 
     # Маппинг типов задач на файлы
-    task_patterns: Dict[str, List[str]] = field(default_factory=lambda: {
-        'sn': ['pages/sn_upload_page.py', 'utils/file_generators.py', 'tests/test_upload_sn.py'],
-        'tmk': ['pages/tmk_upload_page.py', 'utils/file_helpers.py', 'tests/test_upload_tmk.py'],
-        'hsm': ['pages/hsm_settings_page.py', 'config/hsm_config.py', 'utils/service_manager.py'],
-        'auth': ['pages/login_page.py', 'tests/test_auth_kdh.py'],
-        'db': ['utils/database.py', 'tests/conftest.py'],
-        'config': ['config/settings.py', 'utils/license_config.py'],
-        'test': ['tests/conftest.py', 'pytest.ini'],
-    })
+    task_patterns: Dict[str, Dict[str, List[str]]] = field(default_factory=dict)
+
+    @classmethod
+    def from_yaml(cls, config_path: Path) -> 'ProjectConfig':
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config_data = yaml.safe_load(f)
+
+        # Обрабатываем task_patterns (поддержка старого и нового формата)
+        raw_task_patterns = config_data.get('task_patterns', {})
+        processed_task_patterns = {}
+
+        for pattern_key, pattern_value in raw_task_patterns.items():
+            if isinstance(pattern_value, list):
+                # Старый формат: 'hsm': ['file1.py', 'file2.py']
+                processed_task_patterns[pattern_key] = {
+                    'keywords': [pattern_key],
+                    'files': pattern_value
+                }
+            else:
+                # Новый формат: 'hsm': {'keywords': [...], 'files': [...]}
+                processed_task_patterns[pattern_key] = pattern_value
+
+        return cls(
+            name=config_data['name'],
+            root_path=Path(config_data['root_path']),
+            description=config_data.get('description', ''),
+            source_dirs=config_data.get('source_dirs', []),
+            exclude_patterns=config_data.get('exclude_patterns', []),
+            key_files=config_data.get('key_files', []),
+            task_patterns=processed_task_patterns
+        )
 
     @classmethod
     def from_yaml(cls, config_path: Path) -> 'ProjectConfig':

@@ -178,3 +178,15 @@ doc-assist pre "Добавить функцию валидации SN файло
 Получаешь решение от нейросети
 Реализуешь в проекте KDH
 
+
+Рекурсивный самоанализ (крутая штука!):
+# Анализ самого себя
+doc-assist analyze --config ./config/self_analysis.yaml --markdown SELF_ANALYSIS.md
+
+# Pre-анализ для улучшения инструмента
+doc-assist pre "Добавить кэширование анализа проекта" --config ./config/self_analysis.yaml --copy
+
+# Post-анализ после изменений
+doc-assist post --commit "добавлено кэширование" --version 0.2.0 --config ./config/self_analysis.yaml
+
+
